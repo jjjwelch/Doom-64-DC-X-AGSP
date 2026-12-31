@@ -38,6 +38,7 @@ static unsigned sBuf;
 /* ------------------------------------------------------------------------------------------------ textures, by the game side's numbers */
 static GLuint sTex[GPU_MAX_TEX];
 static uint8_t sSampler[GPU_MAX_TEX];           /* what is set on it: 1 | filter << 1 | wrap u << 2 | wrap v << 4 */
+static uint8_t sMips[GPU_MAX_TEX];              /* it has its smaller copies */
 static GLuint sBound[2];
 static int sUnit;
 
@@ -59,12 +60,42 @@ static void use_tex(int unit, int32_t n, int filter, int wu, int wv)
     if (sUnit != unit) { glActiveTexture(GL_TEXTURE0 + unit); sUnit = unit; }
     if (!have || ((have ^ want) & 2))
     {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sMips[n] ? (filter ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST) : filter ? GL_LINEAR : GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter ? GL_LINEAR : GL_NEAREST);
     }
     if (!have || ((have ^ want) & 12)) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap[want >> 2 & 3]);
     if (!have || ((have ^ want) & 48)) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap[want >> 4 & 3]);
     sSampler[n] = want;
+}
+
+/* The smaller copies of a texture, for where it is far away. Without them the chip fetches texels from all over it for neighbouring pixels, and waits for
+ * the memory: a wide meadow took twice as long as a room. (They don't shimmer either.) What has holes keeps a little more than half of itself at each step,
+ * or a grating would dissolve. The texels are given up for it. */
+static int smaller(uint8_t *t, int w, int h)
+{
+    int level, x, y, c, holes = 0;
+
+    if (w < 8 || h < 8 || (w & (w - 1)) || (h & (h - 1))) return 0;
+    for (x = 0; x < w * h && !holes; x++) holes = t[x * 4 + 3] != 255;
+    for (level = 1; w > 1 || h > 1; level++)
+    {
+        const int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1, dx = w > 1 ? 4 : 0, dy = h > 1 ? w * 4 : 0;
+        uint8_t *to = t;
+
+        for (y = 0; y < nh; y++)
+        {
+            const uint8_t *from = t + y * (h > 1 ? 2 : 1) * w * 4;
+
+            for (x = 0; x < nw; x++, from += dx * 2, to += 4)
+            {
+                for (c = 0; c < 4; c++) to[c] = (uint8_t)((from[c] + from[c + dx] + from[c + dy] + from[c + dx + dy] + 2) >> 2);
+                if (holes) { const int a = to[3] + (to[3] >> 2); to[3] = (uint8_t)(a > 255 ? 255 : a); }
+            }
+        }
+        w = nw; h = nh;
+        glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, t);
+    }
+    return 1;
 }
 
 static void uploads(GpuFrame *f)
@@ -74,6 +105,7 @@ static void uploads(GpuFrame *f)
     for (i = 0; i < f->nup; i++)
     {
         GpuUpload *u = &f->up[i];
+        int c;
 
         if (u->data == NULL)
         {
@@ -88,6 +120,8 @@ static void uploads(GpuFrame *f)
         bind_tex(0, sTex[u->tex]);
         if (sUnit != 0) { glActiveTexture(GL_TEXTURE0); sUnit = 0; }
         glTexImage2D(GL_TEXTURE_2D, 0, u->format, u->w, u->h, 0, u->format, u->type, u->data);
+        c = u->format == GL_RGBA && u->type == GL_UNSIGNED_BYTE && smaller(u->data, u->w, u->h);
+        if (c != sMips[u->tex]) { sMips[u->tex] = (uint8_t)c; sSampler[u->tex] = 0; }
         free(u->data);
         u->data = NULL;
     }
