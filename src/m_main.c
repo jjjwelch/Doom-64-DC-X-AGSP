@@ -427,6 +427,12 @@ int UseVMU;
 
 static char textbuff[256];
 
+#if defined(TARGET_ARM)
+#define QUALITIES q_ultra // ARM: Low and Medium
+#else
+#define QUALITIES NUM_QUALITY
+#endif
+
 #define MAX_BRIGHTNESS 127
 
 doom64_settings_t  __attribute__((aligned(32))) menu_settings;
@@ -451,7 +457,11 @@ void M_ResetSettings(doom64_settings_t *s) {
 	s->MapStats = 1;
 	s->HUDmargin = 20;
 	s->ColoredHUD = 0;
+#if defined(TARGET_ARM)
+	s->Quality = q_medium; // ARM: no bump maps
+#else
 	s->Quality = 2;
+#endif
 	s->FpsUncap = 1;
 	s->PlayDeadzone = 0;
 	s->Interpolate = 0;
@@ -1777,8 +1787,8 @@ int M_MenuTicker(void)
 			case 88: // Quality mode
 				if (truebuttons) {
 					S_StartSound(NULL, sfx_switch2);
-					global_render_state.quality = (global_render_state.quality + 1) % NUM_QUALITY;
-					menu_settings.Quality = (menu_settings.Quality + 1) % NUM_QUALITY;
+					global_render_state.quality = (global_render_state.quality + 1) % QUALITIES;
+					menu_settings.Quality = (menu_settings.Quality + 1) % QUALITIES;
 					global_render_state.context_change = 1;
 					return ga_nothing;
 				}
@@ -2147,6 +2157,7 @@ void M_StatusHUDDrawer(void)
 	ST_DrawSymbol(Menu_StatusHUD[0].x - 37, Menu_StatusHUD[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00, ST_ABOVE_OVL);
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c draws the pictures
 uint16_t bgpal[256];
 uint16_t biggest_bg[512 * 256];
 uint64_t lastname[2] = { 0xffffffff, 0xffffffff };
@@ -2316,6 +2327,7 @@ void M_DrawOverlay(void)
 	globallump = -1;
 	global_render_state.context_change = 1;
 }
+#endif
 
 int M_ScreenTicker(void)
 {

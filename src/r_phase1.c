@@ -3,6 +3,17 @@
 #include "doomdef.h"
 #include "r_local.h"
 
+#if defined(TARGET_ARM)
+// ARM: the view is wider than the N64's right angle; the walk below thinks in
+// one, so what is across the view is drawn in by as much
+extern uint32_t r_wide_mul;
+#define ACROSS(x) ((fixed_t)(((int64_t)(x) * r_wide_mul) >> 16))
+#else
+#define ACROSS(x) (x)
+#endif
+// the sprites are wadtool's, not the N64's
+#define SPRITEWIDTH(data) (((spriteDC_t *)(data))->width)
+
 static void R_LightTest(subsector_t *sub);
 
 int checkcoord[12][4] = { { 3, 0, 2, 1 }, /* Above,Left */
@@ -593,9 +604,9 @@ static boolean R_CheckBBox(const fixed_t bspcoord[static 4])
 	x2 = bspcoord[checkcoord[boxpos][2]];
 	y2 = bspcoord[checkcoord[boxpos][3]];
 
-	vx1 = FixedMul(viewsin, x1 - viewx) - FixedMul(viewcos, y1 - viewy);
+	vx1 = ACROSS(FixedMul(viewsin, x1 - viewx) - FixedMul(viewcos, y1 - viewy));
 	vy1 = FixedMul(viewcos, x1 - viewx) + FixedMul(viewsin, y1 - viewy);
-	vx2 = FixedMul(viewsin, x2 - viewx) - FixedMul(viewcos, y2 - viewy);
+	vx2 = ACROSS(FixedMul(viewsin, x2 - viewx) - FixedMul(viewcos, y2 - viewy));
 	vy2 = FixedMul(viewcos, x2 - viewx) + FixedMul(viewsin, y2 - viewy);
 
 	if ((vx1 < -vy1) && (vx2 < -vy2))
@@ -789,7 +800,7 @@ static void R_AddLine(seg_t *line)
 	vrt = line->v1;
 
 	if (vrt->validcount != validcount) {
-		x1 = FixedMul(viewsin, (vrt->x - viewx)) - FixedMul(viewcos, (vrt->y - viewy));
+		x1 = ACROSS(FixedMul(viewsin, (vrt->x - viewx)) - FixedMul(viewcos, (vrt->y - viewy)));
 		y1 = FixedMul(viewcos, (vrt->x - viewx)) + FixedMul(viewsin, (vrt->y - viewy));		
 		vrt->vx = x1;
 		vrt->vy = y1;
@@ -802,7 +813,7 @@ static void R_AddLine(seg_t *line)
 
 	vrt2 = line->v2;
 	if (vrt2->validcount != validcount) {
-		x2 = FixedMul(viewsin, (vrt2->x - viewx)) - FixedMul(viewcos, (vrt2->y - viewy));
+		x2 = ACROSS(FixedMul(viewsin, (vrt2->x - viewx)) - FixedMul(viewcos, (vrt2->y - viewy)));
 		y2 = FixedMul(viewcos, (vrt2->x - viewx)) + FixedMul(viewsin, (vrt2->y - viewy));
 		vrt2->vx = x2;
 		vrt2->vy = y2;
@@ -1733,7 +1744,7 @@ void R_AddSprite(subsector_t *sub) // 80024A98
 				continue;
 
 			// too far off the side?
-			if (tx > (tz << 1) || tx < -(tz << 1))
+			if (ACROSS(tx) > (tz << 1) || ACROSS(tx) < -(tz << 1))
 				continue;
 
 			visspritehead->zdistance = tz;
@@ -1748,8 +1759,8 @@ void R_AddSprite(subsector_t *sub) // 80024A98
 			CurSub = sub;
 			if (tz < MAXZ) {
 				if (thing->flags & (MF_CORPSE | MF_SHOOTABLE)) {
-					x = ((SwapShort(((spriteN64_t *)data)->width) >> 1) * viewsin);
-					y = ((SwapShort(((spriteN64_t *)data)->width) >> 1) * viewcos);
+					x = ((SPRITEWIDTH(data) >> 1) * viewsin);
+					y = ((SPRITEWIDTH(data) >> 1) * viewcos);
 
 					pSub = R_PointInSubsector( (thing->x - x), (thing->y + y));
 					if ((pSub->drawindex) && (pSub->drawindex < sub->drawindex))
@@ -1839,7 +1850,7 @@ void R_AddSpriteNoLight(subsector_t *sub) // 80024A98
 				continue;
 
 			// too far off the side?
-			if (tx > (tz << 1) || tx < -(tz << 1))
+			if (ACROSS(tx) > (tz << 1) || ACROSS(tx) < -(tz << 1))
 				continue;
 
 			sprdef = &sprites[thing->sprite];
@@ -1867,8 +1878,8 @@ void R_AddSpriteNoLight(subsector_t *sub) // 80024A98
 			CurSub = sub;
 			if (tz < MAXZ) {
 				if (thing->flags & (MF_CORPSE | MF_SHOOTABLE)) {
-					x = ((((spriteN64_t *)data)->width >> 1) * viewsin);
-					y = ((((spriteN64_t *)data)->width >> 1) * viewcos);
+					x = ((SPRITEWIDTH(data) >> 1) * viewsin);
+					y = ((SPRITEWIDTH(data) >> 1) * viewcos);
 
 					pSub = R_PointInSubsector((thing->x - x), (thing->y + y));
 					if ((pSub->drawindex) && (pSub->drawindex < sub->drawindex))

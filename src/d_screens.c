@@ -134,9 +134,11 @@ void D_SplashScreen(void)
 {
 	// Check if any dreamcast controller is connected
 	// if not connected, it will show the Warning screen
+#if !defined(TARGET_ARM)
 	maple_device_t *device = maple_enum_type(0, MAPLE_FUNC_CONTROLLER);
 	if (!device)
 		MiniLoop(NULL, NULL, D_WarningTicker, D_DrawWarning);
+#endif
 
 	/* */
 	/* Check if the n64 controller Pak is connected */

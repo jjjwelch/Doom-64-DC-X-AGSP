@@ -2,7 +2,11 @@
 #include "doomdef.h"
 #include "r_local.h"
 
+#if defined(TARGET_ARM)
+#include "r_arm.h"
+#else
 #include <dc/matrix.h>
+#endif
 
 /*===========================================================================*/
 
@@ -55,6 +59,40 @@ sector_t *frontsector;
 
 /*===========================================================================*/
 
+#if defined(TARGET_ARM)
+// ARM: the view is as wide as the screen, as high as the N64's
+uint32_t r_wide_mul = 65536;
+
+void R_Init(void)
+{
+	const float k = dd_wide();
+
+	r_wide_mul = (uint32_t)(65536.0f / k);
+	R_InitData();
+	R_Frustum(R_ProjectionMatrix, -8.0f * k, 8.0f * k, -6.0f, 6.0f, 8.0f, 3808.0f, 1.0f);
+	R_Ident(R_ModelMatrix);
+}
+
+static void R_Times(Matrix o, const Matrix a, const Matrix b)
+{
+	int i, j;
+
+	for (i = 0; i < 4; i++)
+		for (j = 0; j < 4; j++)
+			o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
+}
+
+// from the world to the screen: moved, turned round, tilted
+void R_Camera(const Matrix x, const Matrix y, const Matrix t)
+{
+	Matrix a, b, c;
+
+	R_Times(a, t, y);
+	R_Times(b, a, x);
+	R_Times(c, b, R_ProjectionMatrix);
+	dd_camera(c);
+}
+#else
 // used for EnvFlash effects
 pvr_poly_hdr_t flash_hdr;
 pvr_poly_hdr_t overlay_hdr;
@@ -91,6 +129,8 @@ void R_Init(void)
 	pvr_poly_compile(&overlay_hdr, &overlay_cxt);
 }
 
+#endif
+
 /*
 ==============
 =
@@ -102,12 +142,15 @@ static Matrix R_RotX;
 static Matrix R_RotY;
 static Matrix R_Tran;
 
+#if !defined(TARGET_ARM)
 static pvr_vertex_t  flash_verts[4] = {
 	{PVR_CMD_VERTEX, 0, 480, 5.0, 0, (120.0f / 128.0f), 0, 0},
 	{PVR_CMD_VERTEX, 0, 0, 5.0, 0, 0, 0, 0},
 	{PVR_CMD_VERTEX, 640, 480, 5.0, (160.0f / 256.0f), (120.0f / 128.0f), 0, 0},
 	{PVR_CMD_VERTEX_EOL, 640, 0, 5.0, (160.0f / 256.0f), 0, 0, 0}
 };
+
+#endif
 
 float pi_sub_viewangle;
 
@@ -117,6 +160,7 @@ void vertfog_color(float a, float r, float g, float b) {
 }
 #endif
 
+#if !defined(TARGET_ARM)
 // improved N64 fog approximation, borrowed from Star Fox 64 DC port
 // the following isn't very rigorous
 // I eyeballed it and tweaked the `a` param until it seemed almost right
@@ -130,6 +174,8 @@ static inline float exp_map_0_1000_f(float x) {
 	const float den = expm1f(-a); // finite (~ -1)
 	return 1000.0f * (1.0f - num / (den));
 }
+
+#endif
 
 void R_RenderPlayerView(void)
 {
@@ -164,6 +210,9 @@ void R_RenderPlayerView(void)
 	if (rendersky)
 		R_RenderSKY();
 
+#if defined(TARGET_ARM)
+	dd_fog(FogNear, DD_COLOR(FogColor));
+#else
 //#define PVR_MIN_Z 0.0001f
 //	pvr_set_zclip(PVR_MIN_Z);
 
@@ -177,18 +226,23 @@ void R_RenderPlayerView(void)
 	pvr_fog_table_linear(d64_fog_start * 0.5f, d64_fog_end * 0.5f);
 #endif
 
+#endif
 	R_RotateX(R_RotX, (float)finesine[pitch] * recip64k, (float)finecosine[pitch] * recip64k);
 
 	R_RotateY(R_RotY, (float)finesine[viewangle >> ANGLETOFINESHIFT] * recip64k, (float)finecosine[viewangle >> ANGLETOFINESHIFT] * recip64k);
 
 	R_Translate(R_Tran, -((float)viewx * recip64k), -((float)viewz * recip64k), (float)viewy * recip64k);
 
+#if defined(TARGET_ARM)
+	R_Camera(R_RotX, R_RotY, R_Tran);
+#else
 	// final screen space translation done in matrix, thanks glDC for the idea
 	mat_load(&R_ViewportMatrix);
 	mat_apply(&R_ProjectionMatrix);
 	mat_apply(&R_RotX);
 	mat_apply(&R_RotY);
 	mat_apply(&R_Tran);
+#endif
 
 	// Phase 3
 	R_RenderAll();
@@ -197,6 +251,9 @@ void R_RenderPlayerView(void)
 		R_RenderPSprites();
 
 	if (FlashEnvColor) {
+#if defined(TARGET_ARM)
+		dd_full(DD_COLOR(FlashEnvColor), DD_ADD);
+#else
 		// draw a flat shaded untextured quad across the entire screen
 		// with the color and half alpha
 		// this is one of the more inaccurate things compared to N64
@@ -206,6 +263,7 @@ void R_RenderPlayerView(void)
 
 		pvr_list_prim(PVR_LIST_TR_POLY, &flash_hdr, sizeof(pvr_poly_hdr_t));
 		pvr_list_prim(PVR_LIST_TR_POLY, &flash_verts, sizeof(flash_verts));
+#endif
 	}
 }
 

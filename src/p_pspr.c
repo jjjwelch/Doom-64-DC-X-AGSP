@@ -18,7 +18,9 @@
 #define LASERAIMHEIGHT (40 * FRACUNIT)
 #define LASERDISTANCE (30)
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/s_sound_arm.c
 int plasma_loop_channel = -1;
+#endif
 
 extern void P_Thrust(player_t *player, angle_t angle, fixed_t move);
 extern int ArtifactLookupTable[8];
@@ -343,6 +345,7 @@ weaponinfo_t weaponinfo[NUMWEAPONS] = // 8005AD80
 ================
 */
 
+#if !defined(TARGET_ARM)
 void P_StartElectricLoop(void)
 {
 	sfx_play_data_t data = {0};
@@ -361,6 +364,7 @@ void P_StopElectricLoop(void) {
 	snd_sfx_chn_free(plasma_loop_channel);
 	plasma_loop_channel = -1;
 }
+#endif
 
 void P_BringUpWeapon(player_t *player) // 8001B4BC
 {

@@ -342,7 +342,11 @@ extern uint8_t __attribute__((aligned(32))) solidcols[SOLIDCOLSC];
 #endif
 
 /* Maximum number of subsectors to scan */
+#if defined(TARGET_ARM)
+#define MAXSUBSECTORS 4096 // ARM: the view is wider
+#else
 #define MAXSUBSECTORS 512
+#endif
 
 /* List of valid ranges to scan through */
 extern subsector_t *solidsubsectors[MAXSUBSECTORS];
@@ -350,7 +354,11 @@ extern subsector_t *solidsubsectors[MAXSUBSECTORS];
 extern subsector_t **endsubsector;
 extern int numdrawsubsectors;
 
+#if defined(TARGET_ARM)
+#define MAXVISSPRITES 1024
+#else
 #define MAXVISSPRITES 256
+#endif
 extern vissprite_t vissprites[MAXVISSPRITES];
 extern vissprite_t *visspritehead;
 extern int numdrawvissprites;

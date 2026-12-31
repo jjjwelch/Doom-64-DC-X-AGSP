@@ -312,8 +312,10 @@ void P_Drawer(void) // 80021AC8
 {
 	I_ClearFrame();
 
+#if !defined(TARGET_ARM)
 	mat_load(&R_ProjectionMatrix);
 	mat_apply(&R_ModelMatrix);
+#endif
 
 	if (players[0].automapflags & (AF_LINES | AF_SUBSEC)) {
 		AM_Drawer();

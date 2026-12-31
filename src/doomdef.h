@@ -161,7 +161,9 @@ typedef struct {
 	float distance;
 } projectile_light_t;
 
-#ifdef DCLOCALDEV
+#if defined(TARGET_ARM)
+#define STORAGE_PREFIX "data"
+#elif defined(DCLOCALDEV)
 #define STORAGE_PREFIX "/pc"
 #else
 #define STORAGE_PREFIX "/cd"
@@ -297,6 +299,14 @@ typedef struct {
 } render_state_t;
 extern render_state_t __attribute__((aligned(32))) global_render_state;
 
+#if defined(TARGET_ARM)
+// ARM: what draws is in Platform/arm (doom_draw.h)
+void dd_background(float r, float g, float b);
+#define pvr_set_bg_color(r, g, b) dd_background(r, g, b)
+#define pvr_fog_table_color(a, r, g, b) ((void)0)
+#define pvr_fog_table_custom(t) ((void)0)
+#define approx_recip(x) (1.0f / fabsf(x))
+#else
 typedef struct {
 	pvr_vertex_t *v; // 0
 	float w; // 4
@@ -336,6 +346,7 @@ static inline void perspdiv_vector(vector_t *v)
 	v->y *= invw;
 	v->z = invw;
 }
+#endif
 
 void I_ParseMappingFile(char *mapping_file);
 
@@ -1164,7 +1175,11 @@ fixed_t FixedDiv(fixed_t a, fixed_t b);
 #define ZONEID 0x1d4a
 
 #define BLOCKALIGN(size,align) (((size) + ((align)-1)) & ~((align)-1))
+#if defined(TARGET_ARM)
+#define MEM_HEAP_SIZE (0x1000000) // ARM: there is room
+#else
 #define MEM_HEAP_SIZE (0x528000) 
+#endif
 #define MINFRAGMENT 32
 
 typedef struct memblock_s {

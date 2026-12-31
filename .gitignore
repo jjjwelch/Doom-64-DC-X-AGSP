@@ -16,9 +16,9 @@
 # effects, normal maps, the Knee-Deep levels): fetched, never committed
 /extern/
 # wadtool and what it extracts from the ROM
-/build/
+/build
 # the disc's data folder: ROM-derived WADs and the fetched audio
-/data/
+/data
 # the dashboard icons (made from the fetched cover art)
 /Platform/xbox/gen/
 # game data in any other place it might be dropped

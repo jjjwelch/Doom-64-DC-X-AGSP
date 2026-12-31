@@ -3,7 +3,13 @@
 #include "doomdef.h"
 #include "p_local.h"
 #include "st_main.h"
+#if defined(TARGET_ARM)
+#include "doom_draw.h"
+void AM_MapLine(const line_t *l, uint32_t color);
+void R_Camera(const Matrix x, const Matrix y, const Matrix t);
+#else
 #include <dc/vector.h>
+#endif
 
 #define COLOR_RED 0xA40000FF
 #define COLOR_GREEN 0x00C000FF
@@ -24,7 +30,9 @@ uint32_t am_plyblink;
 
 #define LINEWIDTH 2.0f
 
+#if !defined(TARGET_ARM)
 extern pvr_dr_state_t dr_state;
+#endif
 
 extern boolean M_BoxIntersect(fixed_t a[static 4], fixed_t b[static 4]);
 
@@ -36,11 +44,13 @@ void AM_DrawLineThings(fixed_t x, fixed_t y, angle_t angle, uint32_t color);
 /*================================================================= */
 /* Start up Automap */
 /*================================================================= */
+#if !defined(TARGET_ARM)
 extern pvr_poly_hdr_t line_hdr;
 extern pvr_poly_hdr_t thing_hdr;
 
 extern pvr_vertex_t thing_verts[3];
 extern pvr_vertex_t line_verts[4];
+#endif
 
 int ever_started = 0;
 
@@ -269,11 +279,16 @@ void AM_Drawer(void)
 	R_RotateY(R_AMRotY, (float)s * recip64k, (float)c * recip64k);
 	R_Translate(R_AMTrans, -((float)xpos * recip64k), -((float)scale * recip64k), (float)ypos * recip64k);
 
+#if defined(TARGET_ARM)
+	R_Camera(R_AMRotX, R_AMRotY, R_AMTrans);
+	dd_fog(0, 0);
+#else
 	mat_load(&R_ViewportMatrix);
 	mat_apply(&R_ProjectionMatrix);
 	mat_apply(&R_AMRotX);
 	mat_apply(&R_AMRotY);
 	mat_apply(&R_AMTrans);
+#endif
 
 	boxscale = scale / 160;
 
@@ -289,6 +304,9 @@ void AM_Drawer(void)
 
 		cx = FixedMul(320 << (FRACBITS - 1), boxscale);
 		cy = FixedMul(240 << (FRACBITS - 1), boxscale);
+#if defined(TARGET_ARM)
+		cx = (fixed_t)((float)cx * dd_wide()); // ARM: the screen is wider
+#endif
 
 		M_ClearBox(amscreen_box);
 
@@ -307,8 +325,10 @@ void AM_Drawer(void)
 	}
 
 	if (p->automapflags & AF_LINES) {
+#if !defined(TARGET_ARM)
 		// lines are all the same, submit header once
 		sq_fast_cpy(SQ_MASK_DEST(PVR_TA_INPUT), &line_hdr, 1);
+#endif
 		AM_DrawLine(p, amscreen_box);
 	} else {
 		AM_DrawSubsectors(p, xpos, ypos, amscreen_box);
@@ -351,6 +371,9 @@ void AM_Drawer(void)
 	else /* SHOW PLAYERS */
 		AM_DrawThings(p->mo->x, p->mo->y, p->mo->angle, (am_plycolor << 16) | 0xff);
 
+#if defined(TARGET_ARM)
+	dd_side(-1); // ARM: the text and the artifacts in the screen's own corners
+#endif
 	if (menu_settings.enable_messages) {
 		if (p->messagetic <= 0) {
 			sprintf(amd_map_name, "LEVEL %d: %s", gamemap, MapInfo[gamemap].name);
@@ -372,6 +395,9 @@ void AM_Drawer(void)
 		ST_Message(2 + menu_settings.HUDmargin, 232 - menu_settings.HUDmargin, amd_secretcount, 196 | 0xffffff00, ST_BELOW_OVL);
 	}
 
+#if defined(TARGET_ARM)
+	dd_side(1);
+#endif
 	xpos = 297 - menu_settings.HUDmargin;
 	artflag = 4;
 	do {
@@ -387,6 +413,9 @@ void AM_Drawer(void)
 		}
 		artflag >>= 1;
 	} while (artflag != 0);
+#if defined(TARGET_ARM)
+	dd_side(0);
+#endif
 }
 
 void R_RenderPlane(leaf_t *leaf, int numverts, float zpos, int texture, int xpos,
@@ -491,6 +520,7 @@ void AM_DrawSubsectors(player_t *player, fixed_t cx, fixed_t cy, fixed_t bbox[st
 	}
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c
 /*
 ==================
 =
@@ -607,10 +637,13 @@ void AM_DrawLineThings(fixed_t x, fixed_t y, angle_t angle, uint32_t color)
 	draw_pvr_line(&v2, &v3,	repacked_color);
 	draw_pvr_line(&v3, &v1,	repacked_color);
 }
+#endif
 
 void AM_DrawLine(player_t *player, fixed_t bbox[static 4])
 {
+#if !defined(TARGET_ARM)
 	vector_t v1, v2;
+#endif
 	line_t *l;
 	int i, color;
 
@@ -635,6 +668,9 @@ void AM_DrawLine(player_t *player, fixed_t bbox[static 4])
 			else if (!(l->flags & ML_TWOSIDED)) /* ONE-SIDED LINE */
 				color = COLOR_RED;
 
+#if defined(TARGET_ARM)
+			AM_MapLine(l, color);
+#else
 			v1.x = (float)(l->v1->x >> FRACBITS);
 			v1.y = 0;
 			v1.z = -((float)(l->v1->y >> FRACBITS));
@@ -648,10 +684,12 @@ void AM_DrawLine(player_t *player, fixed_t bbox[static 4])
 			perspdiv_vector(&v2);
 
 			draw_pvr_line(&v1, &v2, D64_PVR_REPACK_COLOR(color));
+#endif
 		}
 	}
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c
 /*
 ==================
 =
@@ -717,3 +755,4 @@ void AM_DrawThings(fixed_t x, fixed_t y, angle_t angle, uint32_t color)
 	sq_fast_cpy(SQ_MASK_DEST(PVR_TA_INPUT), &thing_hdr, 1);
 	sq_fast_cpy(SQ_MASK_DEST(PVR_TA_INPUT), thing_verts, 3);
 }
+#endif

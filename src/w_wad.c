@@ -8,6 +8,9 @@
 #include "hash.h"
 
 #include <errno.h>
+#if defined(TARGET_ARM)
+#include <unistd.h>
+#endif
 
 /*=============== */
 /*   TYPES */
@@ -35,6 +38,7 @@ typedef struct {
 char *fnpre = STORAGE_PREFIX;
 char  __attribute__((aligned(32))) fnbuf[256];
 
+#if !defined(TARGET_ARM)
 pvr_ptr_t pvr_non_enemy;
 
 pvr_poly_hdr_t pvr_sprite_hdr;
@@ -49,6 +53,7 @@ pvr_poly_hdr_t wepnbump_hdr;
 pvr_ptr_t wepndecs_txr;
 pvr_poly_hdr_t wepndecs_hdr;
 pvr_poly_hdr_t wepndecs_hdr_nofilter;
+#endif
 
 // updated when additional content present
 int extra_episodes = 0;
@@ -62,23 +67,29 @@ uint8 md5sum[16];
 /* LOCALS */
 /*============= */
 
+#if !defined(TARGET_ARM)
 static file_t wad_file;
+#endif
 static void *fullwad;
 static lumpcache_t *lumpcache;
 static int numlumps;
 static lumpinfo_t *lumpinfo;
 
+#if !defined(TARGET_ARM)
 static file_t s2_file;
+#endif
 static void *s2wad;
 static lumpcache_t *s2_lumpcache;
 static int s2_numlumps;
 static lumpinfo_t *s2_lumpinfo;
 
+#if !defined(TARGET_ARM)
 static file_t bump_file;
 static void *bumpwad;
 static lumpcache_t *bump_lumpcache;
 static int bump_numlumps;
 static lumpinfo_t *bump_lumpinfo;
+#endif
 
 static int mapnumlumps;
 static lumpinfo_t *maplump;
@@ -100,6 +111,7 @@ static char __attribute__((aligned(8))) lumpname[8];
 static uint8_t __attribute__((aligned(32))) input_w_readlump[262144];
 static uint8_t *input = (uint8_t *)input_w_readlump;
 
+#if !defined(TARGET_ARM)
 static weapontype_t active_wepn = wp_nochange;
 static uint8_t __attribute__((aligned(32))) *all_comp_wepn_bumps[10];
 
@@ -117,6 +129,7 @@ static pvr_poly_cxt_t load2_cxt;
 static pvr_poly_cxt_t pvr_sprite_cxt;
 
 static pvr_vertex_t wlsverts[16];
+#endif
 
 // verification that the lost levels are present and dumped correctly
 static MD5_CTX ctx;
@@ -147,7 +160,9 @@ static int size_lostlevel[7] = {
 /* EXTERNS */
 /*=========*/
 
+#if !defined(TARGET_ARM)
 extern pvr_dr_state_t dr_state;
+#endif
 
 /*=========*/
 /* PROTOTYPES */
@@ -194,6 +209,7 @@ static unsigned long int hash(void *element, void *params)
 	return W_LumpNameHash(((lumpinfo_t *)element)->name) & 255;
 }
 
+#if !defined(TARGET_ARM)
 /*
 ====================
 =
@@ -989,6 +1005,91 @@ kneedeep_check:
 	pvr_sprite_cxt.blend.dst_enable = 1;
 	pvr_poly_compile(&pvr_sprite_hdr_nofilter_bump, &pvr_sprite_cxt);
 }
+#endif
+
+#if defined(TARGET_ARM)
+// ARM: the game's files, read whole; the graphics are Platform/arm/r_data_arm.c's.
+// (No bump maps: they are more than this console's graphics chip has time for.)
+uint8_t *R_LoadFile(const char *name, int *size);
+void R_ShowNotice(const uint8_t *px, int pictures);
+
+static void *W_LoadWad(const char *name, const char *id, int *lumps, lumpinfo_t **info, lumpcache_t **cache, hashtable_t *table)
+{
+	uint8_t *wad = R_LoadFile(name, NULL);
+	const wadinfo_t *head = (const wadinfo_t *)wad;
+	lumpinfo_t *l;
+
+	if (strncasecmp(head->identification + 1, id + 1, 3))
+		I_Error("invalid id in %s", name);
+	*lumps = head->numlumps;
+	*info = (lumpinfo_t *)Z_Malloc(*lumps * sizeof(lumpinfo_t), PU_STATIC, 0);
+	memcpy(*info, wad + head->infotableofs, *lumps * sizeof(lumpinfo_t));
+	*cache = (lumpcache_t *)Z_Malloc(*lumps * sizeof(lumpcache_t), PU_STATIC, 0);
+	memset(*cache, 0, *lumps * sizeof(lumpcache_t));
+	l = *info;
+	for (int i = 0; i < *lumps; i++, l++)
+		hashtable_insert(table, (void *)l, -1);
+	return wad;
+}
+
+// the Lost Levels, when they are there and dumped correctly
+static int W_LostLevels(void)
+{
+	int found = -6;
+
+	for (int i = 34; i <= 40; i++) {
+		char name[32];
+		uint8_t *d;
+		int size;
+
+		sprintf(name, "data/maps/map%d.wad", i);
+		if (access(name, R_OK))
+			return 0;
+		d = R_LoadFile(name + 5, &size);
+		if (size < size_lostlevel[i - 34]) {
+			free(d);
+			return 0;
+		}
+		MD5Init(&ctx);
+		MD5Update(&ctx, d, size_lostlevel[i - 34]);
+		MD5Final(md5sum, &ctx);
+		free(d);
+		if (memcmp(md5sum, md5_lostlevel[i - 34], 16))
+			return 0;
+		found++;
+	}
+	return found;
+}
+
+void W_ReplaceWeaponBumps(weapontype_t wepn) {}
+
+void W_Init(void)
+{
+	uint8_t *notice;
+
+	hashtable_init(&ht, 256, comp_keys, hash, 0);
+	hashtable_init(&altht, 256, comp_keys, hash, 0);
+
+	extra_episodes = W_LostLevels();
+	if (!access("data/maps/map41.wad", R_OK)) {
+		if (extra_episodes == 0)
+			kneedeep_only = 1;
+		extra_episodes++;
+	}
+
+	notice = R_LoadFile(startupfile + 3, NULL);
+	MD5Init(&ctx);
+	MD5Update(&ctx, notice, 512 * 512 * 2);
+	MD5Final(backres, &ctx);
+	if (memcmp(backres, backcheck, 16))
+		I_Error(waderrstr);
+	R_ShowNotice(notice, 300);
+	free(notice);
+
+	fullwad = W_LoadWad("pow2.wad", "IWAD", &numlumps, &lumpinfo, &lumpcache, &ht);
+	s2wad = W_LoadWad("alt.wad", "PWAD", &s2_numlumps, &s2_lumpinfo, &s2_lumpcache, &altht);
+}
+#endif
 
 // return human-readable "uncompressed" name for a lump number
 char *W_GetNameForNum(int num)
@@ -1314,6 +1415,7 @@ void *W_S2_CacheLumpName(char *name, int tag)
 	return W_S2_CacheLumpNum(W_S2_GetNumForName(name), tag);
 }
 
+#if !defined(TARGET_ARM)
 /*
 bumpmap routines
 */
@@ -1428,6 +1530,7 @@ void W_Bump_ReadLump(int lump, void *dest, int w, int h)
 
 	decode_bumpmap((uint8_t *)(bumpwad + l->filepos), (uint8_t *)dest, w, h);
 }
+#endif
 
 /*
 ============================================================================
@@ -1464,6 +1567,18 @@ void W_OpenMapWad(int mapnum)
 	mapname[4] = '0' + (char)(mapnum % 10);
 	mapname[5] = 0;
 
+#if defined(TARGET_ARM)
+	{
+		uint8_t *d;
+		int size;
+
+		sprintf(fnbuf, "maps/%s.wad", mapname);
+		d = R_LoadFile(fnbuf, &size);
+		mapfileptr = Z_Alloc(size, PU_STATIC, NULL);
+		memcpy(mapfileptr, d, size);
+		free(d);
+	}
+#else
 	sprintf(fnbuf, "%s/maps/%s.wad", fnpre, mapname);
 	file_t mapfd = fs_open(fnbuf, O_RDONLY);
 	if (-1 == mapfd) {
@@ -1474,6 +1589,7 @@ void W_OpenMapWad(int mapnum)
 	mapfileptr = Z_Alloc(mapsize, PU_STATIC, NULL);
 	fs_read(mapfd, mapfileptr, mapsize);
 	fs_close(mapfd);
+#endif
 
 	mapnumlumps = (((bumpwadinfo_t *)mapfileptr)->numlumps);
 	infotableofs = (((bumpwadinfo_t *)mapfileptr)->infotableofs);
@@ -1532,6 +1648,7 @@ void *W_GetMapLump(int lump) // 8002C890
 	return (void *)((uint8_t *)mapfileptr + maplump[lump].filepos);
 }
 
+#if !defined(TARGET_ARM)
 static char tmpmapname[64];
 char extramaps[64][64];
 void W_ListExtraMaps(void)
@@ -1567,3 +1684,4 @@ void W_ListExtraMaps(void)
 
 	fs_close(d);
 }
+#endif

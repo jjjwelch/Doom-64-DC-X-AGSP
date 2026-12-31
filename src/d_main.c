@@ -123,7 +123,9 @@ float f_ticon;
 float f_vblsinframe[MAXPLAYERS];
 float last_fps = 0.0;
 
+#if !defined(TARGET_ARM)
 pvr_dr_state_t dr_state;
+#endif
 
 unsigned vbls_index = 0;
 uint8_t wrapped = 0;
@@ -133,7 +135,9 @@ uint64_t framecount = 0;
 // EXTERNS
 //
 
+#if !defined(TARGET_ARM)
 extern atomic_int rdpmsg;
+#endif
 extern boolean run_hectic_demo;
 extern int early_error;
 
@@ -278,6 +282,9 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 	drawsync2 = vsync;
 
 	uint32_t last_delta;
+#if defined(TARGET_ARM)
+	arm_pace_reset(); // ARM: loading was not game time
+#endif
 
 	while (true) {
 #if RANGECHECK
@@ -286,11 +293,17 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 		// used to disable and restore interpolation setting when paused
 		int interp = menu_settings.Interpolate;
 
+#if defined(TARGET_ARM)
+		// ARM: the display's own count of the last picture (I_DrawFrame)
+		last_delta = vbls_index ? drawsync1 : 0;
+		float last_vbls = (float)last_delta;
+#else
 		last_delta = (uint32_t)((uint64_t)(dend - dstart));
 
 		dstart = perf_cntr_timer_ns();
 
 		float last_vbls = (float)last_delta / (float)NS_PER_VBL;
+#endif
 
 		if (gamepaused || vbls_index == 0) {
 			last_vbls = (global_render_state.fps_uncap) ? 1 : 2;
@@ -386,9 +399,11 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 			if (exit != ga_nothing)
 				break;
 
+#if !defined(TARGET_ARM)
 			pvr_scene_begin();
 			pvr_list_begin(PVR_LIST_OP_POLY);
 			pvr_dr_init(&dr_state);
+#endif
 #if RANGECHECK
 			Z_CheckZone(mainzone);
 #endif
@@ -407,6 +422,7 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 			Z_CheckZone(mainzone);
 #endif
 
+#if !defined(TARGET_ARM)
 			pvr_list_finish();
 #if RANGECHECK
 			Z_CheckZone(mainzone);
@@ -420,6 +436,7 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 
 			// see `I_SystemTicker` in `i_main.c`
 			rdpmsg = 1;
+#endif
 		}
 
 		gamevbls = gametic;
@@ -427,7 +444,9 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 
 		framecount += 1;
 
+#if !defined(TARGET_ARM)
 		dend = perf_cntr_timer_ns();
+#endif
 	}
 
 	if (stop) {

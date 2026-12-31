@@ -51,6 +51,7 @@ void P_AddSectorSpecial(sector_t *sec);
 =================
 */
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/r_data_arm.c has the textures
 // PVR texture memory pointers for texture[texnum][palnum]
 extern pvr_ptr_t **pvr_texture_ptrs;
 
@@ -568,6 +569,7 @@ void P_Init(void)
 			P_CachePvrTexture(sector->floorpic + 1, PU_LEVEL);
 	}
 }
+#endif
 
 /*
 ==============================================================================

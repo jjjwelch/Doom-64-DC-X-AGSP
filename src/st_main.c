@@ -19,6 +19,9 @@ uint8_t *sfontlump; // 800A81F8
 uint8_t *statuslump; // 800A81FC
 int sumbolslump; // 800A8204
 
+#if defined(TARGET_ARM)
+#undef XBOX_AUDIO_DIAG
+#endif
 int err_text_x = 20; // 800A8208
 int err_text_y = 20; // 800A820C
 
@@ -334,6 +337,7 @@ void ST_Ticker(void) // 80029C88
 	}
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c draws these
 /*
 ====================
 =
@@ -705,6 +709,7 @@ void ST_Message(int x, int y, char *text, uint32_t color, int prio)
 		text++;
 	}
 }
+#endif
 
 void ST_DrawNumber(int x, int y, int value, int mode, uint32_t color, int prio)
 {
@@ -926,6 +931,7 @@ void ST_UpdateFlash(void)
 	}
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c
 extern uint16_t *symbols16;
 extern float recip_symw;
 extern float recip_symh;
@@ -1000,6 +1006,7 @@ void ST_DrawSymbol(int xpos, int ypos, int index, uint32_t color, int prio)
 	pvr_list_prim(PVR_LIST_TR_POLY, &symbols_shdr, sizeof(pvr_sprite_hdr_t));
 	pvr_list_prim(PVR_LIST_TR_POLY, &symbols_stxr, sizeof(pvr_sprite_txr_t));
 }
+#endif
 
 int ST_calcPainOffset(void)
 {

@@ -27,6 +27,7 @@ documentation and/or software.
 #ifndef _SYS_MD5_H_
 #define _SYS_MD5_H_
 /* MD5 context. */
+#include <stdint.h>
 typedef struct MD5Context {
   uint32_t state[4];        /* state (ABCD) */
   uint32_t count[2];        /* number of bits, modulo 2^64 (lsb first) */

@@ -770,6 +770,7 @@ void F_Drawer(void) // 800039DC
 	I_DrawFrame();
 }
 
+#if !defined(TARGET_ARM) // ARM: Platform/arm/hud_arm.c draws the cast
 extern float *all_u;
 extern float *all_v;
 extern pvr_poly_hdr_t  pvr_sprite_hdr_nofilter;
@@ -1142,6 +1143,7 @@ void BufferedDrawSprite(int type, state_t *state, int rotframe, int color, int x
 
 	globallump = -1;
 }
+#endif
 
 /*
 =================
@@ -1158,6 +1160,7 @@ void F_Stop(int exit)
 	DrawerStatus = 0;
 	S_StopMusic();
 	I_WIPE_FadeOutScreen();
+#if !defined(TARGET_ARM)
 	int num_mlump = get_num_monster_lumps(cached_yet);
 	for (int i = 0; i < num_mlump; i++) {
 		if (pvr_spritecache[i]) {
@@ -1165,4 +1168,5 @@ void F_Stop(int exit)
 			pvr_spritecache[i] = 0;
 		}
 	}
+#endif
 }
