@@ -380,10 +380,10 @@ static uint32_t gather(const GpuFrame *f)
         {
             g = ng++;
             *had = (uint16_t)g;
-            sGroup[g].mat = r->mat; sGroup[g].place = r->place; sGroup[g].list = f->mat[r->mat].list; sGroup[g].z = r->z;
+            sGroup[g].mat = r->mat; sGroup[g].place = r->place; sGroup[g].list = f->mat[r->mat].list;
             sGroup[g].count = 0; sGroup[g].no = g; sGroup[g].needs = 0;
         }
-        else if (r->z < sGroup[g].z) sGroup[g].z = r->z;
+        sGroup[g].z = -(float)i;                /* the levels come from the far end to the near one, exactly so: the later, the nearer */
         sGroup[g].count += r->count;
         sGroup[g].needs |= r->needs;
         sOf[i] = g;
@@ -393,8 +393,20 @@ static uint32_t gather(const GpuFrame *f)
         static uint32_t at[GPU_MAX_RUNS];
 
         for (i = 0; i < ng; i++) { at[sGroup[i].no] = ni; sGroup[i].first = ni; ni += sGroup[i].count; }
+        for (i = f->nrun; i-- > 0;)             /* the near ones of a material first, too */
+        {
+            const GpuRun *r = &f->run[i];
+            const uint16_t *from = &f->idx[r->first];
+            uint16_t *to = &sIdx[at[sOf[i]]];
+            uint32_t k;
+
+            if (r->place != GPU_LOOSE) continue;
+            for (k = r->count; k >= 3; to += 3) { k -= 3; to[0] = from[k]; to[1] = from[k + 1]; to[2] = from[k + 2]; }
+            at[sOf[i]] += r->count;
+        }
         for (i = 0; i < f->nrun; i++)
         {
+            if (f->run[i].place == GPU_LOOSE) continue;
             memcpy(&sIdx[at[sOf[i]]], &f->idx[f->run[i].first], f->run[i].count * 2);
             at[sOf[i]] += f->run[i].count;
         }

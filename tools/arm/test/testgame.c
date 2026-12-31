@@ -39,8 +39,8 @@ static void act(void)
 	const char *p = getenv("SB_POS"), *w; int at = gTestSwaps - first, x, y, a, n; player_t *pl = &players[0];
 	if (!pl->mo || !first) return;
 	if (env("SB_GOD", 0)) pl->cheats |= CF_GODMODE;
-	if (env("SB_ARMS", 0) && at == 5) { for (n = 0; n < NUMWEAPONS; n++) pl->weaponowned[n] = 1; for (n = 0; n < NUMAMMO; n++) pl->ammo[n] = pl->maxammo[n]; }
-	if (getenv("SB_GUN") && at == 6) pl->pendingweapon = env("SB_GUN", 2);
+	if (env("SB_ARMS", 0) && at >= 5 && at < 9) { for (n = 0; n < NUMWEAPONS; n++) pl->weaponowned[n] = 1; for (n = 0; n < NUMAMMO; n++) pl->ammo[n] = pl->maxammo[n]; }
+	if (getenv("SB_GUN") && at >= 6 && at < 10) pl->pendingweapon = env("SB_GUN", 2);
 	if (p && (at == env("SB_AT", 10) || (env("SB_HOLD", 0) && at > env("SB_AT", 10))) && sscanf(p, "%d %d %d", &x, &y, &a) == 3) {
 		mobj_t *m = pl->mo;
 		P_UnsetThingPosition(m);

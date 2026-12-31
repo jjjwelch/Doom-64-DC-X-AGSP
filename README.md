@@ -2,10 +2,11 @@
 
 The project behind the native ARM version of *Doom 64* (N64, 1997) for the AGSP, an RK3036 retro console (two Cortex-A7 cores at 1.2 GHz, Mali-400 graphics, 32-bit ARM Linux). On the console it runs as a program of its own, not in an emulator.
 
-**Status:** plays on the console, and is in the AGSP Game Tool. It has not had the re-write for speed that the newer ports got.
+**Status:** re-written for the console: its own drawing (OpenGL ES 2, 1280x720, 16:9, 60 pictures a second), sound, pads and saves in place of the Dreamcast's. Being tested on the console; the version in the AGSP Game Tool is still the one before.
 
-This repository holds the project the port was made from, unchanged. The console's own source code is not here yet: the finished console program is in the
-[AGSP Game Tool](https://github.com/jjjwelch/AGSPGameTool).
+The console's own source code is in `Platform/arm` and `tools/arm`; the game's own is `src`, shared with the Dreamcast and Xbox versions (what is the console's there is under `TARGET_ARM`).
+
+To build it: `tools/arm/build_sdl.sh`, `tools/arm/get_opus.sh`, then `python3 tools/arm/build.py --sdl PATH`. `python3 tools/arm/pack.py DATA OUT.zip` makes the folder for the console, from data converted from your own ROM.
 
 ## You need your own ROM
 
