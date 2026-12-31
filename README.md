@@ -14,7 +14,7 @@ The **US v1.0** (SHA-1 `799a588d73da3fcce8031026a8187da92b91c817`) or **v1.1** (
 
 ## What the console version does
 
-* The game from the Dreamcast port, drawn at 360 lines as it comes
+* The game and its extra episode from the Dreamcast port, at 1280x720 and 16:9 with more to see at the sides, up to 60 pictures a second
 * Quality Low and Medium: the bump mapping of the higher ones needs something this console's graphics chip doesn't have
 * Made for a gamepad with two sticks; the console's own joystick has no second stick to turn with
 
