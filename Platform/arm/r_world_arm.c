@@ -47,11 +47,11 @@ static void ready_lights(void)
 	}
 }
 
-/* what of the lights in the mask reaches a vertex, over its sector's glow */
-static uint32_t lit(const DdVtx *v, uint32_t mask)
+/* what of the lights in the mask reaches a vertex, with its sector's own colour. (The Dreamcast added it to the texture, as a haze over it: its chip
+ * can't brighten a texel. Here it lights the texture up.) */
+static void shine(DdVtx *v, uint32_t mask)
 {
-	float r = 0, g = 0, b = 0, m = 1.0f;
-	int any = 0;
+	float r = 0, g = 0, b = 0, m;
 
 	while (mask) {
 		const projectile_light_t *l = &projectile_lights[__builtin_ctz(mask)];
@@ -64,17 +64,16 @@ static uint32_t lit(const DdVtx *v, uint32_t mask)
 			r += l->r * k;
 			g += l->g * k;
 			b += l->b * k;
-			any = 1;
 		}
 	}
-	if (!any)
-		return v->ofs;
-	r += (float)(v->ofs & 255) * recip255;
-	g += (float)(v->ofs >> 8 & 255) * recip255;
-	b += (float)(v->ofs >> 16 & 255) * recip255;
-	m = MAX4(m, r, g, b);
-	m = COMPONENT_INTENSITY / m;
-	return DD_RGBA((int)(r * m), (int)(g * m), (int)(b * m), 0);
+	if (r + g + b <= 0.0f)
+		return;
+	r += (float)(v->col & 255) * recip255;
+	g += (float)(v->col >> 8 & 255) * recip255;
+	b += (float)(v->col >> 16 & 255) * recip255;
+	m = MAX4(1.0f, r, g, b);
+	m = 255.0f / m;		/* too bright: as bright as it goes, in its own colour */
+	v->col = DD_RGBA((int)(r * m), (int)(g * m), (int)(b * m), v->col >> 24);
 }
 
 /* the subsector's lights (R_LightTest) */
@@ -452,7 +451,7 @@ static void R_RenderWall(seg_t *seg, int flags, int texture, int topHeight, int 
 				v[n].col = col;
 				v[n].ofs = ofs;
 				if (mask)
-					v[n].ofs = lit(&v[n], mask);
+					shine(&v[n], mask);
 				if (i < ny && j < nx) {
 					const uint16_t q = (uint16_t)n, r = (uint16_t)(n + nx + 1);
 
@@ -494,7 +493,7 @@ static void R_RenderSwitch(seg_t *seg, int texture, int topOffset, int color)
 		v[i].v = low;
 		v[i].col = col;
 		v[i].ofs = ofs;
-		v[i].ofs = lit(&v[i], here());
+		shine(&v[i], here());
 	}
 	put(&m, v, 4, kQuad, 6);
 }
@@ -549,7 +548,7 @@ void R_RenderPlane(leaf_t *lf, int numverts, float zpos, int texture, int xpos, 
 			FACE(0, i - 1, i);
 		if (mask)
 			for (i = 0; i < n; i++)
-				v[i].ofs = lit(&v[i], mask);
+				shine(&v[i], mask);
 		put(&m, v, n, idx, ni);
 		return;
 	}
@@ -572,7 +571,7 @@ void R_RenderPlane(leaf_t *lf, int numverts, float zpos, int texture, int xpos, 
 			if (n + 9 > 64 || ni + 24 > 192) {
 				if (mask)
 					for (i = 0; i < n; i++)
-						v[i].ofs = lit(&v[i], mask);
+						shine(&v[i], mask);
 				put(&m, v, n, idx, ni);
 				n = ni = 0;
 				at -= 2;
@@ -586,7 +585,7 @@ void R_RenderPlane(leaf_t *lf, int numverts, float zpos, int texture, int xpos, 
 		}
 	}
 	for (i = 0; i < n; i++)
-		v[i].ofs = lit(&v[i], mask);
+		shine(&v[i], mask);
 	put(&m, v, n, idx, ni);
 #undef CORNER
 #undef LEAF
@@ -645,7 +644,7 @@ static void R_RenderThings(subsector_t *sub)
 		dx = viewsin * recip64k;
 		dz = viewcos * recip64k;
 		m.tex = p->pic.tex;
-		m.kind = (col >> 24) < 255 ? DD_SEE : DD_HOLES;
+		m.kind = DD_SEE;	/* (soft edges; they come far ones first) */
 		m.linear = smooth();
 		m.wu = m.wv = DD_CLAMP;
 		for (i = 0; i < 4; i++) {
@@ -656,7 +655,7 @@ static void R_RenderThings(subsector_t *sub)
 			v[i].v = i >> 1;
 			v[i].col = col;
 			v[i].ofs = ofs;
-			v[i].ofs = lit(&v[i], here());
+			shine(&v[i], here());
 		}
 		put(&m, v, 4, kQuad, 6);
 	}
@@ -721,8 +720,9 @@ void R_RenderPSprites(void)
 		if (global_render_state.quality && lightidx > -1 &&
 			!(lump == 935 || lump == 939 || lump == 943 || lump == 946 || lump == 947 || (lump >= 950 && lump <= 953) ||
 			  (lump >= 955 && lump <= 957) || (lump >= 961 && lump <= 963) || lump == 965)) {
-			eye.ofs = ofs;
-			ofs = lit(&eye, (2u << lightidx) - 1);
+			eye.col = col;
+			shine(&eye, (2u << lightidx) - 1);
+			col = eye.col;
 		}
 		x = ((psp->sx >> FRACBITS) - p->xoffs) + 160;
 		y = ((psp->sy >> FRACBITS) - p->yoffs) + 239;

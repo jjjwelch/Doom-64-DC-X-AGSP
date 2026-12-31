@@ -50,7 +50,8 @@ static void act(void)
 	for (w = getenv("SB_DO"); w && *w; w = strchr(w, ' ') ? strchr(w, ' ') + 1 : 0) {
 		char what[16] = "";
 		if (sscanf(w, "%d:%15s", &n, what) != 2 || n != at) continue;
-		if (!strcmp(what, "done")) gameaction = ga_completed;
+		if (!strcmp(what, "done")) { extern void P_ExitLevel(void); P_ExitLevel(); }
+		if (!strcmp(what, "off")) pl->automapflags = 0;
 		if (!strcmp(what, "map")) pl->automapflags = AF_SUBSEC;
 		if (!strcmp(what, "lines")) pl->automapflags = AF_LINES;
 		if (!strcmp(what, "flash")) pl->f_bonuscount = 30;
