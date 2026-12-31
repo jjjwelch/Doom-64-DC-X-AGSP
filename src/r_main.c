@@ -350,7 +350,11 @@ static int SlopeDiv(unsigned num, unsigned den)
 	if (den < 512)
 		return SLOPERANGE;
 
+#if defined(TARGET_ARM)
+	ans = (num << 3) / (den >> 8);
+#else
 	ans = (unsigned)((float)(num << 3) * approx_recip((float)(den >> 8)));
+#endif
 	// / (float)(den >> 8));
 
 	return ans <= SLOPERANGE ? ans : SLOPERANGE;

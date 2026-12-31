@@ -812,9 +812,9 @@ void T_MobjExplode(mobjexp_t *exp) // 8000F76C
 	if ((--exp->delay) <= 0) {
 		exp->delay = exp->delaydefault;
 
-		x = (((P_Random() - P_Random()) << 14) + exp->mobj->x);
-		y = (((P_Random() - P_Random()) << 14) + exp->mobj->y);
-		z = (((P_Random() - P_Random()) << 14) + exp->mobj->z);
+		x = ((P_SubRandom() << 14) + exp->mobj->x);
+		y = ((P_SubRandom() << 14) + exp->mobj->y);
+		z = ((P_SubRandom() << 14) + exp->mobj->z);
 
 		mo = P_SpawnMobj(x, y, z + (exp->mobj->info->height >> 1),
 				 MT_EXPLOSION2);

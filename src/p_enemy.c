@@ -729,7 +729,7 @@ void A_SPosAttack(mobj_t *actor) // 800119FC
 	bangle = actor->angle;
 
 	for (i = 0; i < 3; i++) {
-		angle = bangle + ((P_Random() - P_Random()) << 20);
+		angle = bangle + (P_SubRandom() << 20);
 		damage = ((P_Random() % 5) * 3) + 3;
 		P_LineAttack(actor, angle, 0, MISSILERANGE, MAXINT, damage);
 	}
@@ -759,7 +759,7 @@ void A_PlayAttack(mobj_t *actor) // 80011b1C
 
 	slope = P_AimLineAttack(actor, bangle, 0, MISSILERANGE);
 
-	angle = bangle + ((P_Random() - P_Random()) << 20);
+	angle = bangle + (P_SubRandom() << 20);
 	damage = ((P_Random() % 5) * 3) + 3;
 	P_LineAttack(actor, angle, 0, MISSILERANGE, slope, damage);
 }
@@ -1091,7 +1091,7 @@ void A_Tracer(mobj_t *actor) // 80012088
 	// change slope
 	dist = P_AproxDistance(dest->x - actor->x, dest->y - actor->y);
 	if (actor->info->speed < 1) actor->info->speed = 1;
-	dist = (int)((float)dist / (float)(actor->info->speed << FRACBITS));
+	dist = QUOTIENT(dist, actor->info->speed << FRACBITS);
 
 	if (dist < 1)
 		dist = 1;
@@ -1101,7 +1101,7 @@ void A_Tracer(mobj_t *actor) // 80012088
 		slope = slope + 3;
 	}
 
-	slope = (fixed_t)(((float)(dest->z + (slope >> 2) - actor->z)) / (float)dist);
+	slope = QUOTIENT(dest->z + (slope >> 2) - actor->z, dist);
 
 	if (slope < actor->momz)
 		actor->momz -= FRACUNIT / 8;
@@ -1235,11 +1235,19 @@ void A_SkullAttack(mobj_t *actor) // 80012528
 	actor->momx = (finecosine[an] * (SKULLSPEED / FRACUNIT));
 	actor->momy = (finesine[an] * (SKULLSPEED / FRACUNIT));
 	dist = P_AproxDistance(dest->x - actor->x, dest->y - actor->y);
+#if defined(TARGET_ARM)
+	dist /= SKULLSPEED;
+#else
 	dist = (int)((float)dist * 0.0000003814697265625f);// / (float)SKULLSPEED);
+#endif
 // XXX div0 ?
 	if (dist < 1)
 		dist = 1;
+#if defined(TARGET_ARM)
+	actor->momz = (dest->z + (dest->height >> 1) - actor->z) / dist;
+#else
 	actor->momz = (int)((float)(dest->z + (dest->height >> 1) - actor->z) * approx_recip(dist));/// (float)dist);
+#endif
 }
 
 /*
@@ -1730,8 +1738,7 @@ void L_MissileHit(mobj_t *mo) // 80013170
 
 		if ((mo->type == MT_PROJ_RECTFIRE) && (missilething->player)) {
 			if (missilething->info->mass < 1) missilething->info->mass = 1;
-			missilething->momz = (fixed_t)
-				((float)(1500 * FRACUNIT) / (float)missilething->info->mass);
+			missilething->momz = QUOTIENT(1500 * FRACUNIT, missilething->info->mass);
 		}
 	}
 

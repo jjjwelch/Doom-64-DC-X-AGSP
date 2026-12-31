@@ -73,10 +73,17 @@ fixed_t FixedDiv(fixed_t a, fixed_t b)
 // significantly faster than int divide and *just about* accurate enough for gameplay
 fixed_t FixedDivFloat(register fixed_t a, register fixed_t b)
 {
+#if defined(TARGET_ARM)
+	/* exact, as on the N64 (the demos need every bit): a quotient that fits is never close enough to the next whole number for a double to round up to it */
+	if (((unsigned)(a < 0 ? -a : a) >> 14) >= (unsigned)(b < 0 ? -b : b))
+		return (a ^ b) < 0 ? MININT : MAXINT;
+	return (fixed_t)((double)a * 65536.0 / (double)b);
+#else
 	float af = (float)a;
 	float bf = (float)b;
 	float cf = af / bf;
 	return (fixed_t)(cf * 65536.0f);
+#endif
 }
 
 /*

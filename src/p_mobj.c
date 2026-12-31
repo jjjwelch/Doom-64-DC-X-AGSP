@@ -401,9 +401,9 @@ void P_SpawnBlood(fixed_t x, fixed_t y, fixed_t z, int damage) // 800192B8
 	int i;
 
 	for (i = 0; i < 3; i++) {
-		x += ((P_Random() - P_Random()) << 12);
-		y += ((P_Random() - P_Random()) << 12);
-		z += ((P_Random() - P_Random()) << 11);
+		x += (P_SubRandom() << 12);
+		y += (P_SubRandom() << 12);
+		z += (P_SubRandom() << 11);
 		th = P_SpawnMobj(x, y, z, MT_BLOOD);
 		th->momz = FRACUNIT << 1;//* 2;
 		th->tics -= P_Random() & 1;
@@ -480,11 +480,11 @@ mobj_t *P_SpawnMissile(mobj_t *source, mobj_t *dest, fixed_t xoffs,
 		if (th->info->speed < 1)
 			th->info->speed = 1;
 #endif		
-		dist = (int)((float)dist / (float)(th->info->speed << FRACBITS));
+		dist = QUOTIENT(dist, th->info->speed << FRACBITS);
 		if (dist < 1)
 			dist = 1;
 
-		th->momz = (fixed_t)((float)((dest->z + (dest->height >> vertspread)) - z) / (float)dist);
+		th->momz = QUOTIENT((dest->z + (dest->height >> vertspread)) - z, dist);
 	}
 
 	if (!P_CheckPosition(th, th->x, th->y))

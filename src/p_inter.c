@@ -796,7 +796,7 @@ void P_DamageMobj(mobj_t *target, mobj_t *inflictor, mobj_t *source, int damage)
 			target->info->mass = 1;
 #endif
 
-		thrust = (fixed_t)((float)((damage * ((FRACUNIT >> 2) * 100))) / (float)target->info->mass);
+		thrust = QUOTIENT(damage * ((FRACUNIT >> 2) * 100), target->info->mass);
 
 		/* make fall forwards sometimes */
 		if ((damage < 40) && (damage > target->health) && (target->z - inflictor->z > (64 * FRACUNIT)) && (P_Random() & 1)) {
@@ -830,9 +830,9 @@ void P_DamageMobj(mobj_t *target, mobj_t *inflictor, mobj_t *source, int damage)
 
 		if (player->armortype) {
 			if (player->armortype == 1)
-				saved = (int)((float)damage * 0.333f); // / 3);
+				saved = QUOTIENT(damage, 3);
 			else
-				saved = (int)((float)damage * 0.5f); // / 2);
+				saved = QUOTIENT(damage, 2);
 
 			if (player->armorpoints <= saved) { /* armor is used up */
 				saved = player->armorpoints;

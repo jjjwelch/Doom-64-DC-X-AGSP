@@ -29,7 +29,7 @@ void T_splash(void)
 	menu_settings.Interpolate = env("SB_LERP", menu_settings.Interpolate);
 	P_RefreshBrightness();
 	first = gTestSwaps;
-	if (d) { char n[16]; sprintf(n, "DEMO%dLMP", d); D_RunDemo(n, demoskill[d], demomap[d]); arm_exit_now(); }
+	if (d) { char n[16]; sprintf(n, "DEMO%dLMP", d); if (env("SB_KEYS", 0)) { static int b[8192]; int k; W_ReadLump(W_GetNumForName(n), b, dec_d64); for (k = 0; k < 4000; k++) b[k] = __builtin_bswap32(b[k]); for (k = 0; k < 14; k++) printf("KEYS config %d: %08x\n", k, b[k]); for (k = 14; k < 4000 && !(b[k] & PAD_START); k++) ; printf("KEYS start at %d\n", k - 14); } D_RunDemo(n, demoskill[d], demomap[d]); arm_exit_now(); }
 	for (i = 0; i < env("SB_MAPS", 1); i++) { in_menu = 0; startmap = env("SB_MAP", 1) + i; G_InitNew(env("SB_SKILL", 2), startmap, gt_single); G_RunGame(); }
 	arm_exit_now();
 }
@@ -58,6 +58,7 @@ static void act(void)
 		if (!strcmp(what, "hurt")) pl->f_damagecount = 60;
 		if (!strcmp(what, "die")) P_DamageMobj(pl->mo, NULL, NULL, 10000);
 	}
+	if (env("SB_KEYS", 0)) { static int was; if (ticbuttons[0] != was) printf("KEYS %d: %08x\n", at, was = ticbuttons[0]); }
 	if (env("SB_SAY", 0) && at % env("SB_SAY", 60) == 0) { printf("SAY %d: map %d at %d %d %d angle %u health %d subsectors %d\n", at, gamemap, pl->mo->x >> 16, pl->mo->y >> 16, pl->mo->z >> 16, (unsigned)(pl->mo->angle / 11930464), pl->health, numdrawsubsectors); fflush(stdout); }
 }
 void T_frame_done(void)

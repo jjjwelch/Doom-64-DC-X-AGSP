@@ -1158,6 +1158,12 @@ extern mapthing_t playerstarts[MAXPLAYERS];
 fixed_t FixedMul(fixed_t a, fixed_t b);
 // used by engine code
 fixed_t FixedDivFloat(fixed_t a, fixed_t b);
+#if defined(TARGET_ARM)
+// ARM: whole numbers, as on the N64 (this processor divides them quickly, and the demos need every bit)
+#define QUOTIENT(a, b) ((int)(a) / (int)(b))
+#else
+#define QUOTIENT(a, b) ((int)((float)(a) / (float)(b)))
+#endif
 // used by setup code
 fixed_t FixedDiv(fixed_t a, fixed_t b);
 
@@ -1551,6 +1557,8 @@ extern mapinfo_t MapInfo[];
 extern const unsigned char rndtable[256];
 int M_Random(void);
 int P_Random(void);
+// P_Random() - P_Random() the way the N64's compiler had it: the left one is drawn first (it is the compiler's choice in C, and the demos need it)
+static inline int P_SubRandom(void) { int r = P_Random(); return r - P_Random(); }
 int I_Random(void); // [Immorpher] new random table
 void M_ClearRandom(void);
 void M_ClearBox(fixed_t *box);

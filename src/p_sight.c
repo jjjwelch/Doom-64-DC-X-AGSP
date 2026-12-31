@@ -274,13 +274,13 @@ boolean /* __attribute__((noinline)) */ PS_CrossSubsector(subsector_t *sub) // 8
 		frac = frac >> 2;
 
 		if (__builtin_expect((front->floorheight != back->floorheight),0)) {
-			slope = (int)((float)(((openbottom - sightzstart) << 6)) / (float)frac) << 8;
+			slope = QUOTIENT((openbottom - sightzstart) << 6, frac) << 8;
 			if (slope > bottomslope)
 				bottomslope = slope;
 		}
 
 		if (__builtin_expect((front->ceilingheight != back->ceilingheight),0)) {
-			slope = (int)((float)(((opentop - sightzstart) << 6)) / (float)frac) << 8;
+			slope = QUOTIENT((opentop - sightzstart) << 6, frac) << 8;
 			if (slope < topslope)
 				topslope = slope;
 		}

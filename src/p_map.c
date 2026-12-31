@@ -187,7 +187,7 @@ fixed_t P_InterceptVector(divline_t *v2, divline_t *v1) // 80016954
 	num = ((v1->x - v2->x) >> FRACBITS) * (v1->dy >> FRACBITS) +
 	      ((v2->y - v1->y) >> FRACBITS) * (v1->dx >> FRACBITS);
 
-	frac = (int)((float)(num << FRACBITS) / (float)den);
+	frac = QUOTIENT(num << FRACBITS, den);
 
 	return frac;
 }

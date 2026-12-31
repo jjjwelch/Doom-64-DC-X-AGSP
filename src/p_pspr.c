@@ -730,7 +730,7 @@ void A_Punch(player_t *player, pspdef_t *psp) // 8001BB2C
 	if (player->f_powers[pw_strength] > 0)
 		damage *= 10;
 	angle = player->mo->angle;
-	angle += (angle_t)(P_Random() - P_Random()) << 18;
+	angle += (angle_t)P_SubRandom() << 18;
 	P_LineAttack(player->mo, angle, 0, MELEERANGE, MAXINT, damage);
 	/* turn to face target */
 	if (linetarget) {
@@ -1176,9 +1176,9 @@ void A_FireShotgun2(player_t *player, pspdef_t *psp) // 8001C210
 		//damage = ((P_Random() % 3) * 5) + 5;
 		damage = 5 * ((P_Random() % 3) + 1);
 		angle = player->mo->angle;
-		angle += (P_Random() - P_Random()) << 19;
+		angle += P_SubRandom() << 19;
 		P_LineAttack(player->mo, angle, 0, MISSILERANGE,
-			     bulletslope + ((P_Random() - P_Random()) << 5),
+			     bulletslope + (P_SubRandom() << 5),
 			     damage);
 	}
 
