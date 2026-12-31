@@ -340,7 +340,11 @@ int MiniLoop(void (*start)(void), void (*stop)(int), int (*ticker)(void), void (
 
 		// Read|Write demos
 		if (demoplayback) {
+#if defined(TARGET_ARM)
+			if (buttons & (ALL_JPAD | ALL_BUTTONS | PAD_START)) { // ARM: Start too
+#else
 			if (buttons & (ALL_JPAD | ALL_BUTTONS)) {
+#endif
 				exit = ga_exit;
 				break;
 			}

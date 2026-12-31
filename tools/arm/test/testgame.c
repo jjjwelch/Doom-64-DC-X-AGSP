@@ -3,7 +3,8 @@
  *   SB_POS="x y a"  the player is put there (map units, degrees) at picture SB_AT (default 10), and SB_HOLD=1: kept there
  *   SB_GOD=1        nothing hurts; SB_ARMS=1: every weapon, SB_GUN=n: that one in hand; SB_WALK=1: walks about by itself, firing
  *   SB_DEMO=n       that demo (1-4)
- *   SB_DO=n:WHAT    at that picture: done (the level's end), map / lines (the automap), flash, die
+ *   SB_TOUR=n       the player is put at one thing of the level after another, n pictures each
+ *   SB_DO=n:WHAT    at that picture: done (the level's end), toN (on to level N), map / lines (the automap), flash, die
  *   SB_PCM=file     no device; the sound that belongs to each picture goes there (48000 Hz, stereo, 16 bits) */
 #include "doomdef.h"
 #include "p_local.h"
@@ -23,7 +24,7 @@ void T_splash(void)
 	static const int demoskill[5] = { 0, sk_medium, sk_medium, sk_medium, sk_medium }, demomap[5] = { 0, 3, 9, 17, 32 };
 	int i, d = env("SB_DEMO", 0);
 
-	if (!getenv("SB_MAP") && !d) { D_SplashScreen(); return; }
+	if (!getenv("SB_MAP") && !d) { first = 1; D_SplashScreen(); return; }
 	M_ResetSettings(&menu_settings);
 	menu_settings.Quality = global_render_state.quality = env("SB_QUALITY", 1);
 	menu_settings.Interpolate = env("SB_LERP", menu_settings.Interpolate);
@@ -47,10 +48,21 @@ static void act(void)
 		P_SetThingPosition(m);
 		m->floorz = m->subsector->sector->floorheight; m->ceilingz = m->subsector->sector->ceilingheight; m->z = m->old_z = m->floorz; pl->viewz = m->z + pl->viewheight;
 	}
+	if (env("SB_TOUR", 0) && at > 10 && at % env("SB_TOUR", 30) == 0) {
+		static mobj_t *t; mobj_t *m = pl->mo, *o;
+		for (o = mobjhead.next; o != &mobjhead && o != t; o = o->next) ;	/* (gone in between: from the start again) */
+		t = o == &mobjhead ? mobjhead.next : o->next; if (t == &mobjhead) t = mobjhead.next;
+		if (t != m) {
+			P_UnsetThingPosition(m); m->x = m->old_x = t->x; m->y = m->old_y = t->y; m->angle = (unsigned)at * 987654321u; m->momx = m->momy = 0; P_SetThingPosition(m);
+			m->floorz = m->subsector->sector->floorheight; m->ceilingz = m->subsector->sector->ceilingheight; m->z = m->old_z = m->floorz; pl->viewz = m->z + pl->viewheight;
+		}
+	}
 	for (w = getenv("SB_DO"); w && *w; w = strchr(w, ' ') ? strchr(w, ' ') + 1 : 0) {
 		char what[16] = "";
-		if (sscanf(w, "%d:%15s", &n, what) != 2 || n != at) continue;
+		static int done; if (sscanf(w, "%d:%15s", &n, what) != 2 || n > at || n <= done) continue;	/* (the drawing counts: a number may be passed over) */
+		done = n;
 		if (!strcmp(what, "done")) { extern void P_ExitLevel(void); P_ExitLevel(); }
+		if (!strncmp(what, "to", 2)) { extern void P_SecretExitLevel(int); P_SecretExitLevel(atoi(what + 2)); }
 		if (!strcmp(what, "off")) pl->automapflags = 0;
 		if (!strcmp(what, "map")) pl->automapflags = AF_SUBSEC;
 		if (!strcmp(what, "lines")) pl->automapflags = AF_LINES;

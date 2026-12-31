@@ -464,7 +464,11 @@ void M_ResetSettings(doom64_settings_t *s) {
 #endif
 	s->FpsUncap = 1;
 	s->PlayDeadzone = 0;
+#if defined(TARGET_ARM)
+	s->Interpolate = 1; // ARM: what moves at 30 is drawn at 60
+#else
 	s->Interpolate = 0;
+#endif
 	s->VmuDisplay = 0;
 
 	if (I_CheckControllerPak() == 0) {
